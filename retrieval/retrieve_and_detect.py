@@ -181,4 +181,4 @@ def retrieve_and_detect_top10(query_key="nm2"):
     print(f"\n全部流程结束！经过 AQE 增强检索后的 Top-10 文字检测图及汇总大图已输出至文件夹:\n{output_dir}")
 
 if __name__ == "__main__":
-    retrieve_and_detect_top10(query_key="yk1")
+    retrieve_and_detect_top10(query_key="kx2")
