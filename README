@@ -1,0 +1,68 @@
+# 基于 DINOv2 与 YOLOv8 的校园地标检索与文字检测系统
+
+## 1. 项目简介
+本项目为计算机视觉基础课程实验代码库。系统主要解决开放场景下特定校园地标建筑的精准图像检索，以及建筑附属文字的自动化检测问题。项目采用“检索-增强-检测”的级联架构，利用 DINOv2 提取图像全局特征，通过平均查询扩展（AQE）算法进行特征融合以提升深层检索的召回率，最后结合微调后的 YOLOv8 模型实现端到端的文字目标定位。
+
+## 2. 目录结构说明
+
+计算机视觉基础实验2/
+|-- alldata/                          
+|   |-- image_retrieval/              
+|   |   |-- base/                     
+|   |   |-- query/                    
+|   |-- object_detection/             
+|   |   |-- data/                     
+|   |   |-- YOLO_Dataset/             
+|   |   |-- yolo_labels/              
+|   |   |-- data.yaml                 
+|   |-- retrieval/                    
+|       |-- features/                 
+|       |-- outputs/                  
+|       |-- top10_detection_results/  
+|
+|-- retrieval/                        
+|   |-- evaluate_map.py               
+|   |-- extract_features_VIT.py       
+|   |-- retrieve_and_detect.py        
+|
+|-- scripts/                          
+|   |-- runs/detect/text_detection/   
+|   |-- labelme_to_yolo.py            
+|   |-- split_dataset.py              
+|   |-- train.py                      
+|   |-- yolov8n.pt                    
+
+## 3. 核心依赖环境
+* Python >= 3.8
+* PyTorch >= 1.10.0 (推荐支持 CUDA 版本)
+* ultralytics (YOLOv8)
+* opencv-python
+* numpy
+* matplotlib
+* pillow
+* tqdm
+
+## 4. 运行流程指引
+
+### 阶段一：目标检测数据预处理与模型训练
+1. 标签格式转换：
+   运行scripts/labelme_to_yolo.py。脚本读取 alldata/object_detection/data/ 中的 JSON 文件，将坐标归一化，并将所有文字目标统一强制映射为 0 号类别（Text），输出至 yolo_labels/ 目录。
+2. 数据集划分：
+   运行scripts/split_dataset.py，按比例划分训练集与验证集，生成YOLO_Dataset 目录结构。
+3. YOLO 模型训练：
+   配置好data.yaml 后，运行scripts/train.py。模型基于yolov8n.pt 进行微调，最佳权重保存在 scripts/runs/detect/text_detection/ 对应的run目录下。
+
+### 阶段二：图像检索特征提取
+1. 特征提取：
+   运行 retrieval/extract_features_VIT.py。脚本调用预训练的 DINOv2 (ViT-B/14) 模型，分别对base和query目录下的图像提取全局几何特征，L2 归一化后保存为 base_features.npz 和 query_features.npz。
+
+### 阶段三：系统评估与端到端推理
+1. 检索性能评估 (P@K)：
+   运行 retrieval/evaluate_map.py。脚本计算“无AQE基线”和“应用AQE”的两组余弦相似度结果，并在alldata/retrieval/outputs/下生成各类别 P@K 的分组柱状对比图及汇总大图。
+2. 端到端检索与检测输出：
+   运行 retrieval/retrieve_and_detect.py。在代码末尾指定查询图片的query_key（如 yf1）。脚本将执行AQE特征融合检索，选出Top-10相似图像，并调用 YOLOv8 权重进行文字检测，最终在 alldata/retrieval/top10_detection_results/ 下生成单张检测结果与2x5的汇总网格图。
+
+## 5. 核心算法说明
+* DINOv2：作为自监督视觉基础模型，提供强大的尺度不变性与空间感知能力，无需微调即可输出高质量的建筑结构特征。
+* AQE (Average Query Expansion)：平均查询扩展算法。将原始查询特征与初次检索Top-K的高置信度特征在向量空间中求均值聚合，有效消除单一视角的遮挡和逆光干扰。
+* YOLOv8：采用单阶段端到端回归架构，配置数据清洗后的统一标签体系，实现校园复杂背景下不同尺度、垂直及弧形排版的文字精确定位。
